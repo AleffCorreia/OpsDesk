@@ -1,10 +1,18 @@
 using OpsDesk.Web.Components;
+using OpsDesk.Web.Services;
 
 var builder = WebApplication.CreateBuilder(args);
 
 // Add services to the container.
 builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents();
+
+builder.Services.AddScoped(sp =>
+    new HttpClient
+    {
+        BaseAddress = new Uri("http://localhost:5111/")
+    });
+builder.Services.AddScoped<TicketApiService>();
 
 var app = builder.Build();
 

@@ -1,0 +1,289 @@
+﻿
+@page "/tickets"
+@using OpsDesk.Web.Models
+@using OpsDesk.Web.Models.Enums
+@using OpsDesk.Web.Services
+@inject TicketApiService TicketService
+
+<PageTitle>Tickets | OpsDesk</PageTitle>
+
+<div class="container-fluid py-4">
+
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h2 class="mb-1">Tickets</h2>
+            <p class="text-muted mb-0">
+                Gerenciamento de solicitações de suporte.
+            </p>
+        </div>
+
+        <button class="btn btn-primary" @onclick="OpenCreateForm">
+            <i class="bi bi-plus-lg me-1"></i>
+            Novo ticket
+        </button>
+    </div>
+
+    @if (isCreateFormVisible)
+    {
+        <div class="card shadow-sm mb-4">
+            <div class="card-header bg-white">
+                <h5 class="mb-0">Abrir novo ticket</h5>
+            </div>
+
+            <div class="card-body">
+                <EditForm Model="createRequest" OnValidSubmit="CreateTicket">
+                    <DataAnnotationsValidator />
+                    <ValidationSummary class="text-danger" />
+
+                    <div class="mb-3">
+                        <label class="form-label">Título</label>
+                        <InputText class="form-control"
+                                   @bind-Value="createRequest.Title"
+                                   placeholder="Ex.: Problema ao acessar o sistema" />
+                        <ValidationMessage For="@(() => createRequest.Title)"
+                                           class="text-danger" />
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label">Descrição</label>
+                        <InputTextArea class="form-control"
+                                       rows="4"
+                                       @bind-Value="createRequest.Description"
+                                       placeholder="Descreva o problema ou solicitação..." />
+                        <ValidationMessage For="@(() => createRequest.Description)"
+                                           class="text-danger" />
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label">Prioridade</label>
+                        <InputSelect class="form-select"
+                                     @bind-Value="createRequest.Priority">
+                            <option value="@TicketPriority.Low">Baixa</option>
+                            <option value="@TicketPriority.Medium">Média</option>
+                            <option value="@TicketPriority.High">Alta</option>
+                            <option value="@TicketPriority.Critical">Crítica</option>
+                        </InputSelect>
+                        <ValidationMessage For="@(() => createRequest.Priority)"
+                                           class="text-danger" />
+                    </div>
+
+                    <div class="d-flex justify-content-end gap-2">
+                        <button type="button"
+                                class="btn btn-outline-secondary"
+                                @onclick="CloseCreateForm">
+                            Cancelar
+                        </button>
+
+                        <button type="submit"
+                                class="btn btn-primary"
+                                disabled="@isSaving">
+                            @if (isSaving)
+                            {
+                                <span class="spinner-border spinner-border-sm me-1"></span>
+                                <span>Salvando...</span>
+                            }
+                            else
+                            {
+                                <span>Criar ticket</span>
+                            }
+                        </button>
+                    </div>
+                </EditForm>
+            </div>
+        </div>
+    }
+
+    @if (isLoading)
+    {
+        <div class="text-center py-5">
+            <div class="spinner-border text-primary" role="status">
+                <span class="visually-hidden">Carregando...</span>
+            </div>
+            <p class="text-muted mt-2">Carregando tickets...</p>
+        </div>
+    }
+    else if (!string.IsNullOrWhiteSpace(errorMessage))
+    {
+        <div class="alert alert-danger" role="alert">
+            @errorMessage
+        </div>
+    }
+    else if (tickets.Count == 0)
+    {
+        <div class="alert alert-info" role="alert">
+            Nenhum ticket cadastrado.
+        </div>
+    }
+    else
+    {
+        <div class="card shadow-sm">
+            <div class="card-body">
+
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle">
+                        <thead>
+                            <tr>
+                                <th>Título</th>
+                                <th>Prioridade</th>
+                                <th>Status</th>
+                                <th>Data de criação</th>
+                            </tr>
+                        </thead>
+
+                        <tbody>
+                            @foreach (var ticket in tickets)
+                            {
+                                <tr>
+                                    <td>
+                                        <strong>@ticket.Title</strong>
+                                    </td>
+
+                                    <td>
+                                        <span class="@GetPriorityClass(ticket.Priority)">
+                                            @GetPriorityLabel(ticket.Priority)
+                                        </span>
+                                    </td>
+
+                                    <td>
+                                        <span class="@GetStatusClass(ticket.Status)">
+                                            @GetStatusLabel(ticket.Status)
+                                        </span>
+                                    </td>
+
+                                    <td>
+                                        @ticket.CreatedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm")
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="text-muted small">
+                    Total de tickets: @tickets.Count
+                </div>
+
+            </div>
+        </div>
+    }
+
+</div>
+
+@code {
+    private IReadOnlyList<TicketResponse> tickets = [];
+    private bool isLoading = true;
+    private string? errorMessage;
+    private bool isCreateFormVisible;
+    private CreateTicketRequest createRequest = new();
+    private bool isSaving;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            await LoadTickets();
+        }
+        catch (HttpRequestException)
+        {
+            errorMessage = "Não foi possível conectar à API do OpsDesk.";
+        }
+        catch (Exception)
+        {
+            errorMessage = "Ocorreu um erro ao carregar os tickets.";
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+
+    private static string GetPriorityLabel(TicketPriority priority)
+    {
+        return priority switch
+        {
+            TicketPriority.Low => "Baixa",
+            TicketPriority.Medium => "Média",
+            TicketPriority.High => "Alta",
+            TicketPriority.Critical => "Crítica",
+            _ => "Desconhecida"
+        };
+    }
+
+    private static string GetPriorityClass(TicketPriority priority)
+    {
+        return priority switch
+        {
+            TicketPriority.Low => "badge bg-secondary",
+            TicketPriority.Medium => "badge bg-info text-dark",
+            TicketPriority.High => "badge bg-warning text-dark",
+            TicketPriority.Critical => "badge bg-danger",
+            _ => "badge bg-secondary"
+        };
+    }
+
+    private static string GetStatusLabel(TicketStatus status)
+    {
+        return status switch
+        {
+            TicketStatus.Open => "Aberto",
+            TicketStatus.InProgress => "Em andamento",
+            TicketStatus.WaitingForUser => "Aguardando usuário",
+            TicketStatus.Resolved => "Resolvido",
+            TicketStatus.Closed => "Fechado",
+            TicketStatus.Cancelled => "Cancelado",
+            _ => "Desconhecido"
+        };
+    }
+
+    private static string GetStatusClass(TicketStatus status)
+    {
+        return status switch
+        {
+            TicketStatus.Open => "badge bg-primary",
+            TicketStatus.InProgress => "badge bg-warning text-dark",
+            TicketStatus.WaitingForUser => "badge bg-info text-dark",
+            TicketStatus.Resolved => "badge bg-success",
+            TicketStatus.Closed => "badge bg-secondary",
+            TicketStatus.Cancelled => "badge bg-dark",
+            _ => "badge bg-secondary"
+        };
+    }
+
+    private void OpenCreateForm()
+    {
+        isCreateFormVisible = true;
+    }
+    private void CloseCreateForm()
+    {
+        isCreateFormVisible = false;
+        createRequest = new CreateTicketRequest();
+    }
+    private async Task LoadTickets()
+    {
+        tickets = await TicketService.GetAllAsync();
+    }
+
+    private async Task CreateTicket()
+    {
+
+        if (isSaving)
+            return;
+
+        isSaving = true;
+        errorMessage = null;
+
+        try
+        {
+            await TicketService.CreateAsync(createRequest);
+
+            await LoadTickets();
+
+            CloseCreateForm();
+        }
+        catch (HttpRequestException)
+        {
+            errorMessage = "Não foi possível cadastrar o ticket.";
+        }
+    }
+
+}

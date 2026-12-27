@@ -25,8 +25,8 @@ namespace OpsDesk.Domain.Entities
             ValidatePriority(priority);
 
 
-            Title = title;
-            Description = description;
+            Title = title.Trim();
+            Description = description.Trim();
             Priority = priority;
             Status = TicketStatus.Open;
         }
@@ -35,7 +35,7 @@ namespace OpsDesk.Domain.Entities
         {
             ValidateTitle(title);
 
-            title = title.Trim();
+            Title = title.Trim();
             MarkAsUpdated();
         }
 
@@ -47,7 +47,7 @@ namespace OpsDesk.Domain.Entities
             MarkAsUpdated();
         }
 
-        public void ChangePriotiry(TicketPriority priority)
+        public void ChangePriority(TicketPriority priority)
         {
             ValidatePriority(priority);
 
@@ -59,6 +59,32 @@ namespace OpsDesk.Domain.Entities
         {
             if (!Enum.IsDefined(status))
                 throw new ArgumentException("Invalid ticket status.");
+
+            var isValidTransition = Status switch
+            {
+                TicketStatus.Open =>
+                    status is TicketStatus.InProgress or TicketStatus.Cancelled,
+
+                TicketStatus.InProgress =>
+                    status is TicketStatus.WaitingForUser
+                        or TicketStatus.Resolved
+                        or TicketStatus.Cancelled,
+
+                TicketStatus.WaitingForUser =>
+                    status is TicketStatus.InProgress or TicketStatus.Cancelled,
+
+                TicketStatus.Resolved =>
+                    status is TicketStatus.Closed or TicketStatus.InProgress,
+
+                TicketStatus.Closed => false,
+
+                TicketStatus.Cancelled => false,
+
+                _ => false
+            };
+
+            if (!isValidTransition)
+                throw new InvalidOperationException($"Cannot change ticket status from {Status} to {status}.");
 
             Status = status;
             MarkAsUpdated();
@@ -81,7 +107,7 @@ namespace OpsDesk.Domain.Entities
                 throw new ArgumentException("Ticket description is required.");
 
             if (description.Length > 2000)
-                throw new ArgumentException("Ticket description cannot exeed 2000 characters.");
+                throw new ArgumentException("Ticket description cannot exceed 2000 characters.");
         }
 
         private static void ValidatePriority(TicketPriority priority)
