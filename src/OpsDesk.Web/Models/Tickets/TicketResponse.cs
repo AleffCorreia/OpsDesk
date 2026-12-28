@@ -1,6 +1,6 @@
-﻿using OpsDesk.Web.Models.Enums;
+﻿using OpsDesk.Web.Models.Tickets.Enums;
 
-namespace OpsDesk.Web.Models
+namespace OpsDesk.Web.Models.Tickets
 {
     public class TicketResponse
     {

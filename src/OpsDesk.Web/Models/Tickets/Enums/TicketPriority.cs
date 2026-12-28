@@ -1,4 +1,4 @@
-﻿namespace OpsDesk.Web.Models.Enums
+﻿namespace OpsDesk.Web.Models.Tickets.Enums
 {
     public enum TicketPriority
     {

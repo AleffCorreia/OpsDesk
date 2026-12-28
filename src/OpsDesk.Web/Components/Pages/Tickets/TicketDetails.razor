@@ -1,8 +1,9 @@
 ﻿@page "/tickets/{id:guid}"
-@using OpsDesk.Web.Models
-@using OpsDesk.Web.Models.Enums
+@using OpsDesk.Web.Models.Tickets
+@using OpsDesk.Web.Models.Tickets.Enums
 @using OpsDesk.Web.Services
 @inject TicketApiService TicketService
+@inject NavigationManager Navigation
 
 <PageTitle>Detalhes do Ticket | OpsDesk</PageTitle>
 
@@ -29,7 +30,7 @@
     }
     else
     {
-        <div class="d-flex justify-content-between align-items-center col-md-4">
+        <div class="d-flex justify-content-between align-items-center col-md-12">
             <div>
                 <h2 class="mb-1">@ticket.Title</h2>
                 <span class="@GetStatusClass(ticket.Status) mb-1">
@@ -37,6 +38,7 @@
                 </span>
                 <p class="text-muted mb-0">Ticket #@ticket.Id</p>
             </div>
+           
         </div>
 
         <div class="row g-4">
@@ -166,6 +168,11 @@
             TicketStatus.Cancelled => "Cancelado",
             _ => "Desconhecido"
         };
+    }
+
+    private void EditTicket()
+    {
+        Navigation.NavigateTo($"/tickets/{Id}/edit");
     }
 
 }

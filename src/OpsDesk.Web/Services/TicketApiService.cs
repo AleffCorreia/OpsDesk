@@ -1,4 +1,4 @@
-﻿using OpsDesk.Web.Models;
+﻿using OpsDesk.Web.Models.Tickets;
 
 namespace OpsDesk.Web.Services
 {
@@ -54,6 +54,26 @@ namespace OpsDesk.Web.Services
 
                 return await response.Content.ReadFromJsonAsync<TicketResponse>(
                     cancellationToken: cancellationToken);
+        }
+
+        public async Task<TicketResponse?> UpdateAsync(
+            Guid id,
+            UpdateTicketRequest request,
+            CancellationToken cancellationToken = default
+            )
+        {
+            var response = await _httpClient.PutAsJsonAsync(
+                $"api/tickets/{id}",
+                request,
+                cancellationToken);
+
+            if (response.StatusCode == System.Net.HttpStatusCode.NotFound)
+                return null;
+
+            response.EnsureSuccessStatusCode();
+
+            return await response.Content.ReadFromJsonAsync<TicketResponse>(
+                cancellationToken: cancellationToken);
         }
     }
 }

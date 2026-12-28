@@ -1,0 +1,148 @@
+﻿@page "/tickets/{id:guid}/edit"
+
+@using OpsDesk.Web.Models.Tickets
+@using OpsDesk.Web.Models.Tickets.Enums
+@using OpsDesk.Web.Services
+
+@inject TicketApiService TicketService
+@inject NavigationManager Navigation
+
+<PageTitle>Editar Ticket</PageTitle>
+
+<h3>Editar Ticket</h3>
+
+@if (isLoading)
+{
+    <p>Carregando ticket...</p>
+}
+else if (ticketNotFound)
+{
+    <div class="alert alert-warning">
+        Ticket não encontrado.
+    </div>
+
+    <button class="btn btn-secondary" @onclick="GoBack">
+        Voltar
+    </button>
+}
+else if (errorMessage is not null)
+{
+    <div class="alert alert-danger">
+        @errorMessage
+    </div>
+}
+else
+{
+    <EditForm Model="editRequest" OnValidSubmit="UpdateTicket">
+        <DataAnnotationsValidator />
+        <ValidationSummary />
+
+        <div class="mb-3">
+            <label class="form-label">Título</label>
+            <InputText class="form-control"
+                       @bind-Value="editRequest.Title" />
+            <ValidationMessage For="@(() => editRequest.Title)" />
+        </div>
+
+        <div class="mb-3">
+            <label class="form-label">Descrição</label>
+            <InputTextArea class="form-control"
+                           rows="5"
+                           @bind-Value="editRequest.Description" />
+            <ValidationMessage For="@(() => editRequest.Description)" />
+        </div>
+
+        <div class="mb-3">
+            <label class="form-label">Prioridade</label>
+            <InputSelect class="form-select"
+                         @bind-Value="editRequest.Priority">
+                <option value="Low">Baixa</option>
+                <option value="Medium">Média</option>
+                <option value="High">Alta</option>
+                <option value="Critical">Crítica</option>
+            </InputSelect>
+            <ValidationMessage For="@(() => editRequest.Priority)" />
+        </div>
+
+        <button type="submit" class="btn btn-primary">
+            Salvar alterações
+        </button>
+
+        <button type="button"
+                class="btn btn-secondary ms-2"
+                @onclick="GoBack">
+            Cancelar
+        </button>
+    </EditForm>
+}
+
+@code {
+    [Parameter]
+    public Guid Id { get; set; }
+
+    private UpdateTicketRequest editRequest = new();
+
+    private bool isLoading = true;
+    private bool ticketNotFound = false;
+    private string? errorMessage;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        isLoading = true;
+        ticketNotFound = false;
+        errorMessage = null;
+
+        try
+        {
+            var ticket = await TicketService.GetByIdAsync(Id);
+
+            if (ticket is null)
+            {
+                ticketNotFound = true;
+                return;
+            }
+
+            editRequest = new UpdateTicketRequest
+            {
+                Title = ticket.Title,
+                Description = ticket.Description,
+                Priority = ticket.Priority
+            };
+        }
+        catch (HttpRequestException)
+        {
+            errorMessage = "Não foi possível carregar o ticket.";
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+
+    private void GoBack()
+    {
+        Navigation.NavigateTo($"/tickets/{Id}");
+    }
+
+    private async Task UpdateTicket()
+    {
+        errorMessage = null;
+
+        try
+        {
+            var updatedTicket = await TicketService.UpdateAsync(Id, editRequest);
+
+            if(updatedTicket is null)
+            {
+                ticketNotFound = true;
+                return;
+            }
+
+            Navigation.NavigateTo($"/tickets/{updatedTicket.Id}");
+        }
+        catch (HttpRequestException)
+        {
+            errorMessage = "Não foi possível atualizar o ticket.";
+        }
+    }
+}
