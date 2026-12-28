@@ -38,5 +38,22 @@ namespace OpsDesk.Web.Services
             return ticket ?? throw new InvalidOperationException("A Api não retornou o ticket criado");
 
         }
+
+        public async Task<TicketResponse?> GetByIdAsync(
+            Guid id,
+            CancellationToken cancellationToken = default)
+        {
+            var response = await _httpClient.GetAsync(
+            $"api/tickets/{id}",
+            cancellationToken);
+
+            if (response.StatusCode == System.Net.HttpStatusCode.NotFound)
+                return null;
+
+                response.EnsureSuccessStatusCode();
+
+                return await response.Content.ReadFromJsonAsync<TicketResponse>(
+                    cancellationToken: cancellationToken);
+        }
     }
 }

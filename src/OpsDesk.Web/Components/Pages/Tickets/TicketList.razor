@@ -4,6 +4,7 @@
 @using OpsDesk.Web.Models.Enums
 @using OpsDesk.Web.Services
 @inject TicketApiService TicketService
+@inject NavigationManager Navigation
 
 <PageTitle>Tickets | OpsDesk</PageTitle>
 
@@ -17,81 +18,11 @@
             </p>
         </div>
 
-        <button class="btn btn-primary" @onclick="OpenCreateForm">
+        <button class="btn btn-primary" @onclick="@(() => NavigateToNew())">
             <i class="bi bi-plus-lg me-1"></i>
             Novo ticket
         </button>
     </div>
-
-    @if (isCreateFormVisible)
-    {
-        <div class="card shadow-sm mb-4">
-            <div class="card-header bg-white">
-                <h5 class="mb-0">Abrir novo ticket</h5>
-            </div>
-
-            <div class="card-body">
-                <EditForm Model="createRequest" OnValidSubmit="CreateTicket">
-                    <DataAnnotationsValidator />
-                    <ValidationSummary class="text-danger" />
-
-                    <div class="mb-3">
-                        <label class="form-label">Título</label>
-                        <InputText class="form-control"
-                                   @bind-Value="createRequest.Title"
-                                   placeholder="Ex.: Problema ao acessar o sistema" />
-                        <ValidationMessage For="@(() => createRequest.Title)"
-                                           class="text-danger" />
-                    </div>
-
-                    <div class="mb-3">
-                        <label class="form-label">Descrição</label>
-                        <InputTextArea class="form-control"
-                                       rows="4"
-                                       @bind-Value="createRequest.Description"
-                                       placeholder="Descreva o problema ou solicitação..." />
-                        <ValidationMessage For="@(() => createRequest.Description)"
-                                           class="text-danger" />
-                    </div>
-
-                    <div class="mb-3">
-                        <label class="form-label">Prioridade</label>
-                        <InputSelect class="form-select"
-                                     @bind-Value="createRequest.Priority">
-                            <option value="@TicketPriority.Low">Baixa</option>
-                            <option value="@TicketPriority.Medium">Média</option>
-                            <option value="@TicketPriority.High">Alta</option>
-                            <option value="@TicketPriority.Critical">Crítica</option>
-                        </InputSelect>
-                        <ValidationMessage For="@(() => createRequest.Priority)"
-                                           class="text-danger" />
-                    </div>
-
-                    <div class="d-flex justify-content-end gap-2">
-                        <button type="button"
-                                class="btn btn-outline-secondary"
-                                @onclick="CloseCreateForm">
-                            Cancelar
-                        </button>
-
-                        <button type="submit"
-                                class="btn btn-primary"
-                                disabled="@isSaving">
-                            @if (isSaving)
-                            {
-                                <span class="spinner-border spinner-border-sm me-1"></span>
-                                <span>Salvando...</span>
-                            }
-                            else
-                            {
-                                <span>Criar ticket</span>
-                            }
-                        </button>
-                    </div>
-                </EditForm>
-            </div>
-        </div>
-    }
 
     @if (isLoading)
     {
@@ -133,7 +64,7 @@
                         <tbody>
                             @foreach (var ticket in tickets)
                             {
-                                <tr>
+                                <tr role="button" style="cursor: pointer" @onclick="@(() => NavigateToDetail(ticket.Id))">
                                     <td>
                                         <strong>@ticket.Title</strong>
                                     </td>
@@ -173,9 +104,6 @@
     private IReadOnlyList<TicketResponse> tickets = [];
     private bool isLoading = true;
     private string? errorMessage;
-    private bool isCreateFormVisible;
-    private CreateTicketRequest createRequest = new();
-    private bool isSaving;
 
     protected override async Task OnInitializedAsync()
     {
@@ -249,41 +177,19 @@
         };
     }
 
-    private void OpenCreateForm()
-    {
-        isCreateFormVisible = true;
-    }
-    private void CloseCreateForm()
-    {
-        isCreateFormVisible = false;
-        createRequest = new CreateTicketRequest();
-    }
     private async Task LoadTickets()
     {
         tickets = await TicketService.GetAllAsync();
     }
 
-    private async Task CreateTicket()
+    private void NavigateToDetail(Guid id)
     {
+        Navigation.NavigateTo($"/tickets/{id}");
+    }
 
-        if (isSaving)
-            return;
-
-        isSaving = true;
-        errorMessage = null;
-
-        try
-        {
-            await TicketService.CreateAsync(createRequest);
-
-            await LoadTickets();
-
-            CloseCreateForm();
-        }
-        catch (HttpRequestException)
-        {
-            errorMessage = "Não foi possível cadastrar o ticket.";
-        }
+    private void NavigateToNew()
+    {
+        Navigation.NavigateTo("/tickets/new");
     }
 
 }

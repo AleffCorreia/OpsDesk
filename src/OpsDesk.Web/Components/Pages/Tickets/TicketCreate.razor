@@ -1,0 +1,135 @@
+﻿@page "/tickets/new"
+@using OpsDesk.Web.Models
+@using OpsDesk.Web.Services
+@using OpsDesk.Web.Models.Enums
+@inject TicketApiService TicketService
+@inject NavigationManager Navigation
+
+<PageTitle>Novo Ticket | OpsDesk</PageTitle>
+
+<div class="container-fluid py-4">
+
+    <div class="mb-4">
+        <a href="/tickets" class="text-decoration-none">
+            <i class="bi bi-arrow-left me-1"></i>
+            Voltar para tickets
+        </a>
+    </div>
+
+    <div class="mb-4">
+        <h2 class="mb-1">Novo ticket</h2>
+        <p class="text-muted mb-0">
+            Preencha as informações para abrir uma solicitação de suporte.
+        </p>
+    </div>
+
+    <div class="card shadow-sm">
+        <div class="card-header bg-white py-3">
+            <h5 class="mb-0">Informações do chamado</h5>
+        </div>
+
+        <div class="card-body">
+            <EditForm Model="createRequest" OnValidSubmit="CreateTicket">
+                <DataAnnotationsValidator />
+                <ValidationSummary class="text-danger" />
+
+                <div class="mb-3">
+                    <label class="form-label">Título</label>
+                    <InputText class="form-control"
+                               @bind-Value="createRequest.Title"
+                               placeholder="Ex.: Problema ao acessar o sistema" />
+                    <ValidationMessage For="@(() => createRequest.Title)"
+                                       class="text-danger" />
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label">Descrição</label>
+                    <InputTextArea class="form-control"
+                                   rows="5"
+                                   @bind-Value="createRequest.Description"
+                                   placeholder="Descreva o problema ou solicitação..." />
+                    <ValidationMessage For="@(() => createRequest.Description)"
+                                       class="text-danger" />
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label">Prioridade</label>
+                    <InputSelect class="form-select"
+                                 @bind-Value="createRequest.Priority">
+                        <option value="@TicketPriority.Low">Baixa</option>
+                        <option value="@TicketPriority.Medium">Média</option>
+                        <option value="@TicketPriority.High">Alta</option>
+                        <option value="@TicketPriority.Critical">Crítica</option>
+                    </InputSelect>
+                    <ValidationMessage For="@(() => createRequest.Priority)"
+                                       class="text-danger" />
+                </div>
+
+                @if (!string.IsNullOrWhiteSpace(errorMessage))
+                {
+                    <div class="alert alert-danger" role="alert">
+                        @errorMessage
+                    </div>
+                }
+
+                <div class="d-flex justify-content-end gap-2 mt-4">
+                    <button type="button"
+                            class="btn btn-outline-secondary"
+                            @onclick="Cancel">
+                        Cancelar
+                    </button>
+
+                    <button type="submit"
+                            class="btn btn-primary"
+                            disabled="@isSaving">
+                        @if (isSaving)
+                        {
+                            <span class="spinner-border spinner-border-sm me-1"></span>
+                            <span>Salvando...</span>
+                        }
+                        else
+                        {
+                            <i class="bi bi-plus-lg me-1"></i>
+                            <span>Criar ticket</span>
+                        }
+                    </button>
+                </div>
+            </EditForm>
+        </div>
+    </div>
+</div>
+
+@code {
+    private CreateTicketRequest createRequest = new();
+    private bool isSaving;
+    private string? errorMessage;
+
+    private async Task CreateTicket()
+    {
+        if (isSaving)
+            return;
+
+        isSaving = true;
+        errorMessage = null;
+
+        try
+        {
+            var ticket = await TicketService.CreateAsync(createRequest);
+
+            Navigation.NavigateTo($"/tickets/{ticket.Id}");
+        }
+        catch (HttpRequestException)
+        {
+            errorMessage = "Não foi possível cadastrar o ticket. Tente novamente.";
+        }
+        finally
+        {
+            isSaving = false;
+        }
+    }
+
+    private void Cancel()
+    {
+        Navigation.NavigateTo("/tickets");
+    }
+}

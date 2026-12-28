@@ -1,0 +1,171 @@
+﻿@page "/tickets/{id:guid}"
+@using OpsDesk.Web.Models
+@using OpsDesk.Web.Models.Enums
+@using OpsDesk.Web.Services
+@inject TicketApiService TicketService
+
+<PageTitle>Detalhes do Ticket | OpsDesk</PageTitle>
+
+<div class="containet-fluid py-4">
+    <div class="mb-4">
+        <a class="text-decoration-none" href="/tickets">
+            <i class="bi bi-arrow-left me-1">
+                Voltar para tickets
+            </i>
+        </a>
+    </div>
+
+    @if (isLoading)
+    {
+      <div class="text-center py-5">
+          <div class="spinner-border text-primary" role="status"></div>
+          <p class="text-muted mt-2">Carregando ticket...</p>
+      </div>
+    }else if(ticket is null)
+    {
+        <div class="alert alert-warning">
+            Ticket não encontrado.
+        </div>
+    }
+    else
+    {
+        <div class="d-flex justify-content-between align-items-center col-md-4">
+            <div>
+                <h2 class="mb-1">@ticket.Title</h2>
+                <span class="@GetStatusClass(ticket.Status) mb-1">
+                    @GetStatusLabel(ticket.Status)
+                </span>
+                <p class="text-muted mb-0">Ticket #@ticket.Id</p>
+            </div>
+        </div>
+
+        <div class="row g-4">
+            <div class="col-lg-8">
+                <div class="card shadow-sm">
+                    <div class="card-header bg-white">
+                        <h5 class="mb-0">Descrição do chamado</h5>
+                    </div>
+
+                    <div class="card-body">
+                        <p class="mb-0" style="white-space: pre-wrap">
+                            @ticket.Description
+                        </p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-lg-4">
+                <div class="card shadow-sm">
+                    <div class="card-header bg-white">
+                        <h5 class="mb-0">Informações</h5>
+                    </div>
+
+                    <div class="card-body">
+
+                        <div class="mb-3">
+                            <small class="text-muted d-block">Prioridade</small>
+                            <span class="@GetPriorityClass(ticket.Priority)">
+                                @GetPriorityLabel(ticket.Priority)
+                            </span>
+                        </div>
+
+                        <div class="mb-3">
+                            <small class="text-muted d-block">Status</small>
+                            <strong>@GetStatusLabel(ticket.Status)</strong>
+                        </div>
+
+                        <div class="mb-3">
+                            <small class="text-muted d-block">Criado em</small>
+                            <strong>@ticket.CreatedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</strong>
+                        </div>
+
+                        <div>
+                            <small class="text-muted d-block">Última atualização</small>
+                            <strong>@(ticket.UpdatedAt?.ToLocalTime().ToString("dd/MM/yyyy HH:mm") ?? "Sem atualizações")</strong>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    }
+</div>
+
+
+
+@code{
+    [Parameter]
+    public Guid Id { get; set; }
+
+    private bool isLoading = true;
+    private TicketResponse? ticket;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        try
+        {
+            ticket = await TicketService.GetByIdAsync(Id);
+        }
+        catch (HttpRequestException)
+        {
+            ticket = null;
+        }
+        finally
+        {
+            isLoading = false;
+
+        }
+    }
+
+    private static string GetPriorityClass(TicketPriority priority)
+    {
+        return priority switch
+        {
+            TicketPriority.Low => "badge bg-secondary",
+            TicketPriority.Medium => "badge bg-info text-dark",
+            TicketPriority.High => "badge bg-warning text-dark",
+            TicketPriority.Critical => "badge bg-danger",
+            _ => "badge bg-secondary"
+        };
+    }
+
+    private static string GetPriorityLabel(TicketPriority priority)
+    {
+        return priority switch
+        {
+            TicketPriority.Low => "Baixa",
+            TicketPriority.Medium => "Média",
+            TicketPriority.High => "Alta",
+            TicketPriority.Critical => "Critica",
+            _ => "Desconhecida"
+        };
+    }
+
+    private static string GetStatusClass(TicketStatus status)
+    {
+        return status switch
+        {
+            TicketStatus.Open => "badge bg-primary",
+            TicketStatus.InProgress => "badge bg-warning text-dark",
+            TicketStatus.WaitingForUser => "badge bg-info text-dark",
+            TicketStatus.Resolved => "badge bg-success",
+            TicketStatus.Closed => "badge bg-secondary",
+            TicketStatus.Cancelled => "badge bg-dark",
+            _ => "badge bg-secondary"
+        };
+    }
+
+    private static string GetStatusLabel(TicketStatus status)
+    {
+        return status switch
+        {
+            TicketStatus.Open => "Aberto",
+            TicketStatus.InProgress => "Em andamento",
+            TicketStatus.WaitingForUser => "Aguardando usuário",
+            TicketStatus.Resolved => "Resolvido",
+            TicketStatus.Closed => "Fechado",
+            TicketStatus.Cancelled => "Cancelado",
+            _ => "Desconhecido"
+        };
+    }
+
+}
